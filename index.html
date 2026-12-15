@@ -77,12 +77,15 @@ async function initAuth(){
       return;
     }
 
-    currentUser = data.session?.user || null;
-    paintAuth();
+   currentUser = data.session?.user || null;
 
-    if(currentUser) {
-      await loadCloud();
-    }
+alert(data.session ? '로그인 세션 확인 성공!' : '로그인 세션이 없습니다.');
+
+paintAuth();
+
+if(currentUser) {
+  await loadCloud();
+}
 
   } catch(e) {
     alert('로그인 처리 오류: ' + e.message);
