@@ -23,7 +23,14 @@
 const $=x=>document.getElementById(x);
 const SUPABASE_URL='https://pxtxgauteaxobduslnnw.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_boAOs5UY3uGFt0nhGFc0lQ_ZDIp9Tf';
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{
+  auth:{
+    detectSessionInUrl:true,
+    flowType:'implicit',
+    persistSession:true,
+    autoRefreshToken:true
+  }
+});
 let currentUser=null,cloudGames=[],cloudCourses=[],cloudPosts=[];
 let par=[3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,6,6],ps=[mk('나')],sel=0;
 function requireLogin(){if(!currentUser){alert('먼저 카카오 로그인을 해주세요.');return false}return true}
