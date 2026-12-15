@@ -53,22 +53,6 @@ async function loadCloud(){
 
 async function initAuth(){
   try {
-    const {data, error} = await db.auth.getSession();
-
-    if(error) {
-      alert('로그인 확인 오류: ' + error.message);
-      return;
-    }
-
-    currentUser = data.session?.user || null;
-    paintAuth();
-
-    if(currentUser) {
-      await loadCloud();
-    } else {
-      alert('카카오 인증 후 로그인 세션을 찾지 못했습니다.');
-    }
-
     db.auth.onAuthStateChange((event, session) => {
       currentUser = session?.user || null;
       paintAuth();
@@ -85,6 +69,20 @@ async function initAuth(){
         renderPosts();
       }
     });
+
+    const {data, error} = await db.auth.getSession();
+
+    if(error) {
+      alert('로그인 확인 오류: ' + error.message);
+      return;
+    }
+
+    currentUser = data.session?.user || null;
+    paintAuth();
+
+    if(currentUser) {
+      await loadCloud();
+    }
 
   } catch(e) {
     alert('로그인 처리 오류: ' + e.message);
