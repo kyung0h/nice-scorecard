@@ -17,6 +17,67 @@
 .score-summary td:first-child{background:#15332b;font-weight:900;font-size:19px}
 .score-summary .sum{background:#18392f;color:#f0d68e;font-weight:900;font-size:19px}
 
+  
+/* 경기 이력 표 복구 */
+.scorewrap{
+ overflow-x:auto;
+ margin:12px 0;
+ border:1px solid var(--line);
+ border-radius:12px;
+}
+.score{
+ border-collapse:collapse;
+ min-width:950px;
+ width:100%;
+ font-size:13px;
+}
+.score th,.score td{
+ border:1px solid #29483d;
+ padding:8px 5px;
+ text-align:center;
+}
+.score th{
+ background:#17382f;
+ color:var(--gold);
+}
+.score td:first-child{
+ background:#15332b;
+ color:var(--gold);
+ font-weight:800;
+}
+.sum{
+ background:#18392f;
+ color:#f0d68e;
+ font-weight:900;
+}
+
+/* 하단 메뉴 색상 복구 */
+nav{
+ position:fixed;
+ bottom:0;
+ left:0;
+ right:0;
+ background:#071b18f2;
+ border-top:1px solid #29463c;
+ display:flex;
+ justify-content:center;
+ gap:4px;
+ padding:8px;
+ z-index:5;
+}
+nav button{
+ background:transparent;
+ color:#a9b9ae;
+ flex:1;
+ max-width:150px;
+ font-size:12px;
+ padding:8px 2px;
+}
+nav button.active{
+ color:var(--gold);
+ background:#18362e;
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body><div class="app">
 <header><div class="brand"><span>N</span> 나이스 스코어카드</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="authStatus" class="badge">로그인 확인 중</span><button id="authButton" class="secondary" onclick="loginKakao()">카카오 로그인</button></div></header>
 <section id="home" class="page active"><div class="hero"><span class="badge">NICE PARK GOLF</span><h1>오늘의 라운딩,<br>기록으로 남기세요.</h1><p>동반자와 함께 점수를 입력하고 18홀 스코어카드를 저장하세요.</p><button class="primary" onclick="page('score')">＋ 스코어 작성</button></div><div class="grid"><button class="tile" onclick="page('score')"><span>🏌️</span>스코어 작성<small class="muted">최대 4명</small></button><button class="tile" onclick="page('courses')"><span>⛳</span>구장 찾기·등록</button><button class="tile" onclick="page('history')"><span>📋</span>내 경기 이력</button><button class="tile" onclick="page('community')"><span>💬</span>커뮤니티</button></div><h2>나의 라운딩 현황</h2><div class="stats"><div class="stat"><small>저장 경기</small><b id="gamesCount">0회</b></div><div class="stat"><small>최고 타수</small><b id="best">-</b></div><div class="stat"><small>최근 경기</small><b id="recent">-</b></div></div></section>
