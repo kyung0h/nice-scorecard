@@ -143,7 +143,7 @@ nav button.active{
   <input type="number" id="coursePar17" value="6" min="1" max="10" aria-label="17홀 PAR">
   <input type="number" id="coursePar18" value="6" min="1" max="10" aria-label="18홀 PAR">
 </div>
-<label>사진</label><input id="cphoto" type="file" accept="image/*"><button class="primary" style="margin-top:12px" onclick="registerCourse()">구장 등록</button></div><div class="form"><div><label>종류</label><select id="filterType" onchange="renderCourses()"><option>전체</option><option>필드</option><option>스크린</option></select></div><div><label>검색</label><input id="filterText" oninput="renderCourses()" placeholder="지역 또는 구장명"></div></div><div id="courseList"></div></section>
+<label>사진</label><input id="cphoto" type="file" accept="image/*"><button id="courseSubmitBtn" class="primary" style="margin-top:12px" onclick="registerCourse()">구장 등록</button></div><div class="form"><div><label>종류</label><select id="filterType" onchange="renderCourses()"><option>전체</option><option>필드</option><option>스크린</option></select></div><div><label>검색</label><input id="filterText" oninput="renderCourses()" placeholder="지역 또는 구장명"></div></div><div id="courseList"></div></section>
 
 <section id="community" class="page">
  <div class="row">
@@ -195,6 +195,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{
 });
 let currentUser=null,cloudGames=[],cloudCourses=[],cloudPosts=[];
   let editPostId=null;
+  let editingCourseId = null;
 let par=[3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,6,6],ps=[mk('나')],sel=0;
 function requireLogin(){if(!currentUser){alert('먼저 카카오 로그인을 해주세요.');return false}return true}
 async function loginKakao(){const {error}=await db.auth.signInWithOAuth({provider:'kakao',options:{redirectTo:location.origin+location.pathname}});if(error)alert('카카오 로그인 오류: '+error.message)}
@@ -335,6 +336,7 @@ function refresh(){let a=getGames(),scores=a.flatMap(g=>g.players.map(p=>sum(p.s
 function ranking(){let m={};getGames().forEach(g=>g.players.forEach(p=>{let n=sum(p.s);if(n&&(!m[p.name]||n<m[p.name]))m[p.name]=n}));$('rankList').innerHTML=Object.entries(m).sort((a,b)=>a[1]-b[1]).map((x,i)=>`<div class="card">${i+1}위　<b>${esc(x[0])}</b>　${x[1]}타</div>`).join('')||'<div class="card empty">기록이 없습니다.</div>'}
 function getCourses(){return currentUser?cloudCourses:[]}
 
+
 async function registerCourse(){
  if(!requireLogin())return;
 
@@ -350,7 +352,6 @@ async function registerCourse(){
  });
 
  const row={
-  user_id:currentUser.id,
   name:n,
   course_type:$('ctype').value,
   region:$('cregion').value,
@@ -359,28 +360,133 @@ async function registerCourse(){
   par:coursePar
  };
 
- const {data,error}=await db.from('nsc_courses')
-  .insert(row).select().single();
+ // 기존 구장 수정
+ if(editingCourseId){
+  const {data,error}=await db.from('nsc_courses')
+   .update(row)
+   .eq('id',editingCourseId)
+   .select()
+   .single();
 
- if(error)return alert('구장 등록 실패: '+error.message);
+  if(error)return alert('구장 수정 실패: '+error.message);
 
- cloudCourses.unshift({
-  id:data.id,
-  user_id:currentUser.id,
-  name:n,
-  type:row.course_type,
-  region:row.region,
-  address:row.address,
-  phone:row.phone,
-  par:coursePar,
-  photo:null
- });
+  const index=cloudCourses.findIndex(
+   c=>String(c.id)===String(editingCourseId)
+  );
 
- renderCourses();
- alert('구장과 18홀 PAR이 함께 등록되었습니다.');
+  if(index!==-1){
+   cloudCourses[index]={
+    ...cloudCourses[index],
+    name:n,
+    type:row.course_type,
+    region:row.region,
+    address:row.address,
+    phone:row.phone,
+    par:coursePar
+   };
+  }
 
+  editingCourseId=null;
+  $('courseSubmitBtn').textContent='구장 등록';
+
+  renderCourses();
+  alert('구장 정보가 수정되었습니다.');
+ }else{
+  // 새 구장 등록
+  const {data,error}=await db.from('nsc_courses')
+   .insert({...row,user_id:currentUser.id})
+   .select()
+   .single();
+
+  if(error)return alert('구장 등록 실패: '+error.message);
+
+  cloudCourses.unshift({
+   id:data.id,
+   user_id:currentUser.id,
+   name:n,
+   type:row.course_type,
+   region:row.region,
+   address:row.address,
+   phone:row.phone,
+   par:coursePar,
+   photo:null
+  });
+
+  renderCourses();
+  alert('구장과 18홀 PAR이 함께 등록되었습니다.');
+ }
+
+ // 입력칸 초기화
  ['cname','cregion','caddress','cphone','cphoto']
   .forEach(x=>$(x).value='');
+
+ $('ctype').value='필드';
+
+ for(let i=1;i<=18;i++){
+  $('coursePar'+i).value=[8,9,17,18].includes(i)?6:3;
+ }
+}
+
+
+function editCourse(id){
+ if(!requireLogin())return;
+
+ const c=cloudCourses.find(
+  x=>String(x.id)===String(id)
+ );
+
+ if(!c)return alert('구장을 찾을 수 없습니다.');
+
+ if(!window.isNscAdmin && c.user_id!==currentUser.id)
+  return alert('본인이 등록한 구장만 수정할 수 있습니다.');
+
+ editingCourseId=id;
+
+ $('cname').value=c.name||'';
+ $('ctype').value=c.type||'필드';
+ $('cregion').value=c.region||'';
+ $('caddress').value=c.address||'';
+ $('cphone').value=c.phone||'';
+
+ for(let i=1;i<=18;i++){
+  $('coursePar'+i).value=
+   c.par?.[i-1] ?? ([8,9,17,18].includes(i)?6:3);
+ }
+
+ $('courseSubmitBtn').textContent='수정 저장';
+
+ page('courses');
+ window.scrollTo(0,0);
+
+ alert('구장 정보를 수정한 뒤 수정 저장을 눌러주세요.');
+}
+
+async function deleteCourse(id){
+ if(!requireLogin())return;
+
+ const c=cloudCourses.find(
+  x=>String(x.id)===String(id)
+ );
+
+ if(!c)return alert('구장을 찾을 수 없습니다.');
+
+ if(!window.isNscAdmin && c.user_id!==currentUser.id)
+  return alert('본인이 등록한 구장만 삭제할 수 있습니다.');
+
+ if(!confirm('이 구장을 삭제할까요?'))return;
+
+ const {error}=await db.from('nsc_courses')
+  .delete()
+  .eq('id',id);
+
+ if(error)return alert('구장 삭제 실패: '+error.message);
+
+ cloudCourses=cloudCourses.filter(
+  x=>String(x.id)!==String(id)
+ );
+
+ renderCourses();
+ alert('구장이 삭제되었습니다.');
 }
 
   function loadCoursePar(){
@@ -404,6 +510,7 @@ function fillCourseOptions(){
 
  $('courseOptions').innerHTML=options;
 }
+
 function renderCourses(){
  let t=$('filterType').value;
  let q=$('filterText').value.toLowerCase();
@@ -413,21 +520,36 @@ function renderCourses(){
   (`${c.name}${c.region}${c.address}`).toLowerCase().includes(q)
  );
 
-  fillCourseOptions();
- $('courseList').innerHTML=a.map(c=>
-  `<div class="card">
-   <div class="row">
-    <b>${esc(c.name)}</b>
-    <span class="badge">${esc(c.type)}</span>
+ fillCourseOptions();
+
+ $('courseList').innerHTML=a.map(c=>{
+  const canManage =
+   window.isNscAdmin || c.user_id===currentUser?.id;
+
+  return `
+   <div class="card">
+    <div class="row">
+     <b>${esc(c.name)}</b>
+     <span class="badge">${esc(c.type)}</span>
+    </div>
+    <p class="muted">
+     ${esc(c.region)} · ${esc(c.address)}
+     <br>전화 ${esc(c.phone||'미입력')}
+     <br>18홀 PAR 합계:
+     ${Array.isArray(c.par)?c.par.reduce((a,b)=>a+Number(b),0):'미등록'}
+    </p>
+    ${canManage?`
+     <div class="row" style="justify-content:flex-end">
+      <button class="secondary" onclick="editCourse('${c.id}')">수정</button>
+      <button class="ghost" onclick="deleteCourse('${c.id}')">삭제</button>
+     </div>
+    `:''}
    </div>
-   <p class="muted">
-    ${esc(c.region)} · ${esc(c.address)}
-    <br>전화 ${esc(c.phone||'미입력')}
-    <br>18홀 PAR 합계: ${Array.isArray(c.par)?c.par.reduce((a,b)=>a+Number(b),0):'미등록'}
-   </p>
-  </div>`
- ).join('')||'<div class="card empty">등록된 구장이 없습니다. 로그인 후 구장을 등록해보세요.</div>';
+  `;
+ }).join('')||
+ '<div class="card empty">등록된 구장이 없습니다. 로그인 후 구장을 등록해보세요.</div>';
 }
+
 
 function getUserNickname(){
  return currentUser?.user_metadata?.nickname
