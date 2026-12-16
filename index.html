@@ -89,7 +89,30 @@ nav button.active{
 
 <section id="history" class="page"><h1>내 경기 이력</h1><p class="sub">경기를 저장하면 전반·후반을 한 번에 보는 스코어카드가 표시됩니다.</p><div id="historyList"></div></section>
 
-<section id="courses" class="page"><h1>구장 찾기·등록</h1><div class="card"><h2>새 구장 등록</h2><div class="form"><div><label>구장 종류</label><select id="ctype"><option value="필드">필드 파크골프장</option><option value="스크린">실내 스크린 파크골프장</option></select></div><div><label>구장명 *</label><input id="cname" placeholder="구장명"></div><div><label>지역</label><input id="cregion" placeholder="예: 광주 북구"></div><div><label>전화번호</label><input id="cphone" placeholder="전화번호"></div></div><label>주소</label><input id="caddress" placeholder="주소"><label>사진</label><input id="cphoto" type="file" accept="image/*"><button class="primary" style="margin-top:12px" onclick="registerCourse()">구장 등록</button></div><div class="form"><div><label>종류</label><select id="filterType" onchange="renderCourses()"><option>전체</option><option>필드</option><option>스크린</option></select></div><div><label>검색</label><input id="filterText" oninput="renderCourses()" placeholder="지역 또는 구장명"></div></div><div id="courseList"></div></section>
+<section id="courses" class="page"><h1>구장 찾기·등록</h1><div class="card"><h2>새 구장 등록</h2><div class="form"><div><label>구장 종류</label><select id="ctype"><option value="필드">필드 파크골프장</option><option value="스크린">실내 스크린 파크골프장</option></select></div><div><label>구장명 *</label><input id="cname" placeholder="구장명"></div><div><label>지역</label><input id="cregion" placeholder="예: 광주 북구"></div><div><label>전화번호</label><input id="cphone" placeholder="전화번호"></div></div><label>주소</label><input id="caddress" placeholder="주소">
+  
+<label>18홀 기준타수(PAR) 입력</label>
+<div class="holes" id="courseParInputs">
+  <input type="number" id="coursePar1" value="3" min="1" max="10" aria-label="1홀 PAR">
+  <input type="number" id="coursePar2" value="3" min="1" max="10" aria-label="2홀 PAR">
+  <input type="number" id="coursePar3" value="3" min="1" max="10" aria-label="3홀 PAR">
+  <input type="number" id="coursePar4" value="3" min="1" max="10" aria-label="4홀 PAR">
+  <input type="number" id="coursePar5" value="3" min="1" max="10" aria-label="5홀 PAR">
+  <input type="number" id="coursePar6" value="3" min="1" max="10" aria-label="6홀 PAR">
+  <input type="number" id="coursePar7" value="3" min="1" max="10" aria-label="7홀 PAR">
+  <input type="number" id="coursePar8" value="6" min="1" max="10" aria-label="8홀 PAR">
+  <input type="number" id="coursePar9" value="6" min="1" max="10" aria-label="9홀 PAR">
+  <input type="number" id="coursePar10" value="3" min="1" max="10" aria-label="10홀 PAR">
+  <input type="number" id="coursePar11" value="3" min="1" max="10" aria-label="11홀 PAR">
+  <input type="number" id="coursePar12" value="3" min="1" max="10" aria-label="12홀 PAR">
+  <input type="number" id="coursePar13" value="3" min="1" max="10" aria-label="13홀 PAR">
+  <input type="number" id="coursePar14" value="3" min="1" max="10" aria-label="14홀 PAR">
+  <input type="number" id="coursePar15" value="3" min="1" max="10" aria-label="15홀 PAR">
+  <input type="number" id="coursePar16" value="3" min="1" max="10" aria-label="16홀 PAR">
+  <input type="number" id="coursePar17" value="6" min="1" max="10" aria-label="17홀 PAR">
+  <input type="number" id="coursePar18" value="6" min="1" max="10" aria-label="18홀 PAR">
+</div>
+<label>사진</label><input id="cphoto" type="file" accept="image/*"><button class="primary" style="margin-top:12px" onclick="registerCourse()">구장 등록</button></div><div class="form"><div><label>종류</label><select id="filterType" onchange="renderCourses()"><option>전체</option><option>필드</option><option>스크린</option></select></div><div><label>검색</label><input id="filterText" oninput="renderCourses()" placeholder="지역 또는 구장명"></div></div><div id="courseList"></div></section>
 
 <section id="community" class="page">
  <div class="row">
