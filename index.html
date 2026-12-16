@@ -114,7 +114,32 @@ nav button.active{
  <datalist id="courseOptions"></datalist>
 </div>
   <div><label>경기 날짜</label><input id="date" type="date"></div></div><label>메모</label><input id="memo" placeholder="라운딩 메모"></div>
-<div class="card"><div class="row"><h2>① 선수 등록 및 선택</h2><button class="secondary" onclick="addPlayer()">＋ 선수 추가</button></div><div id="players" class="playergrid"></div><div class="notice">선수 이름 카드를 누르면 바로 해당 선수의 점수 입력으로 전환됩니다.</div></div>
+<div class="card"><div class="row"><h2>① 선수 등록 및 선택</h2>
+
+<div class="card">
+  <h2>🤝 함께하는 실시간 라운딩</h2>
+  <p class="muted">한 사람이 점수를 입력하면 참여자 모두의 휴대폰에 실시간으로 표시됩니다.</p>
+  <div class="form">
+    <div>
+      <label>참여 인원</label>
+      <select id="sharedMaxPlayers">
+        <option value="2">2명</option>
+        <option value="4">4명</option>
+      </select>
+    </div>
+    <div>
+      <label>초대코드 입력</label>
+      <input id="sharedInviteCode" placeholder="초대코드 6자리">
+    </div>
+  </div>
+  <div class="actions">
+    <button class="primary" onclick="createSharedRound()">공동 라운딩 만들기</button>
+    <button class="secondary" onclick="joinSharedRound()">초대코드로 참여</button>
+  </div>
+  <div id="sharedRoundInfo" class="notice" style="display:none"></div>
+</div>
+
+<button class="secondary" onclick="addPlayer()">＋ 선수 추가</button></div><div id="players" class="playergrid"></div><div class="notice">선수 이름 카드를 누르면 바로 해당 선수의 점수 입력으로 전환됩니다.</div></div>
 <div class="card"><div class="row"><h2>② 팀 전체 스코어 입력</h2><span class="badge">18홀 한 화면 입력</span></div><p class="muted">아래 스코어카드에서 선수별 홀 타수만 입력하세요. PAR(기준타수)도 수정할 수 있습니다.</p><div id="liveScore" class="score-summary"></div></div>
 <div class="actions"><button class="primary" onclick="saveGame()">경기 저장</button><button class="secondary" onclick="resetGame()">새 경기</button></div></section>
 
@@ -194,6 +219,11 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{
   }
 });
 let currentUser=null,cloudGames=[],cloudCourses=[],cloudPosts=[];
+  
+let activeSharedRound = null;
+let sharedRoundChannel = null;
+let isSharedViewer = false;
+
   let editPostId=null;
   let editingCourseId = null;
 let par=[3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,6,6],ps=[mk('나')],sel=0;
@@ -315,17 +345,184 @@ async function initAuth(){
 
 function mk(n){return{name:n,s:Array(18).fill(0)}}function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function sum(a){return a.reduce((x,y)=>x+(+y||0),0)}
 function page(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.id===id));if(id==='history')history();if(id==='courses')renderCourses();if(id==='community')renderPosts();if(id==='ranking')ranking();window.scrollTo(0,0)}
-function addPlayer(){if(ps.length>=4)return alert('최대 4명까지 등록할 수 있습니다.');ps.push(mk('동반자 '+ps.length));sel=ps.length-1;drawPlayers()}
-function drawPlayers(){$('players').innerHTML=ps.map((p,i)=>`<div class="player"><div style="font-size:22px">👤</div><input aria-label="선수 이름" value="${esc(p.name)}" onchange="ps[${i}].name=this.value;drawPlayers()" style="margin-top:7px;padding:8px;text-align:center;font-weight:800">${i?`<button class="ghost" onclick="removePlayer(${i})">삭제</button>`:''}<small style="display:block;margin-top:5px">${sum(p.s)}타</small></div>`).join('');renderLiveScore()}
-function removePlayer(i){if(ps.length===1)return alert('선수는 최소 1명 필요합니다.');ps.splice(i,1);drawPlayers()}
-function renderLiveScore(){
- const head='<tr><th>선수 / 홀</th>'+Array.from({length:9},(_,i)=>`<th>${i+1}홀</th>`).join('')+'<th>전반</th>'+Array.from({length:9},(_,i)=>`<th>${i+10}홀</th>`).join('')+'<th>후반</th><th>총합</th></tr>';
- const parRow='<tr><td>PAR</td>'+par.slice(0,9).map((x,i)=>`<td><input aria-label="${i+1}홀 기준타수" type="number" min="1" max="10" value="${x}" onchange="setPar(${i},this.value)"></td>`).join('')+`<td class="sum">${sum(par.slice(0,9))}</td>`+par.slice(9).map((x,i)=>`<td><input aria-label="${i+10}홀 기준타수" type="number" min="1" max="10" value="${x}" onchange="setPar(${i+9},this.value)"></td>`).join('')+`<td class="sum">${sum(par.slice(9))}</td><td class="sum">${sum(par)}</td></tr>`;
- const scoreRows=ps.map((p,i)=>`<tr><td>${esc(p.name||'선수 '+(i+1))}</td>${p.s.slice(0,9).map((x,h)=>`<td><input aria-label="${esc(p.name)} ${h+1}홀 타수" type="number" min="0" max="20" placeholder="-" value="${x||''}" onchange="setGridScore(${i},'s',${h},this.value)"></td>`).join('')}<td class="sum">${sum(p.s.slice(0,9))}타</td>${p.s.slice(9).map((x,k)=>`<td><input aria-label="${esc(p.name)} ${k+10}홀 타수" type="number" min="0" max="20" placeholder="-" value="${x||''}" onchange="setGridScore(${i},'s',${k+9},this.value)"></td>`).join('')}<td class="sum">${sum(p.s.slice(9))}타</td><td class="sum">${sum(p.s)}타</td></tr>`).join('');
- $('liveScore').innerHTML=`<div class="muted" style="margin:8px 0">각 홀에 타수만 입력하세요.</div><table>${head}${parRow}${scoreRows}</table>`;
+
+function addPlayer(){
+ if(isSharedViewer)return alert('공동 라운딩 참여자는 선수를 추가할 수 없습니다.');
+
+ const limit=activeSharedRound
+  ?activeSharedRound.max_players
+  :4;
+
+ if(ps.length>=limit)
+  return alert('현재 라운딩은 최대 '+limit+'명까지 가능합니다.');
+
+ ps.push(mk('동반자 '+ps.length));
+ sel=ps.length-1;
+ drawPlayers();
+
+ if(activeSharedRound){
+  syncSharedScore();
+ }
 }
-function setGridScore(i,type,hole,value){ps[i][type][hole]=Math.max(0,Number(value)||0);renderLiveScore()}
-function setPar(i,value){let n=Math.max(1,Math.min(10,Number(value)||1));par[i]=n;renderLiveScore()}
+
+
+async function createSharedRound(){
+ if(!requireLogin())return;
+
+ if(!['2','4'].includes($('sharedMaxPlayers').value))
+  return alert('참여 인원을 선택하세요.');
+
+ if(ps.length!==Number($('sharedMaxPlayers').value))
+  return alert('참여 인원과 선수 등록 수를 맞춰주세요. 선수 추가 버튼으로 인원을 맞춰주세요.');
+
+ const code=String(Math.floor(100000+Math.random()*900000));
+
+ const scoreData={
+  course:$('course').value,
+  date:$('date').value||new Date().toISOString().slice(0,10),
+  memo:$('memo').value,
+  par:[...par],
+  players:ps.map(p=>({name:p.name,s:[...p.s]}))
+ };
+
+ const {data,error}=await db.from('nsc_shared_rounds')
+  .insert({
+   owner_id:currentUser.id,
+   invite_code:code,
+   max_players:Number($('sharedMaxPlayers').value),
+   participant_ids:[currentUser.id],
+   score_data:scoreData
+  })
+  .select()
+  .single();
+
+ if(error)return alert('공동 라운딩 생성 실패: '+error.message);
+
+ activeSharedRound=data;
+ isSharedViewer=false;
+ $('sharedRoundInfo').style.display='block';
+ $('sharedRoundInfo').textContent='초대코드: '+code+' · 다른 참가자에게 코드를 알려주세요.';
+ subscribeSharedRound();
+ alert('공동 라운딩이 만들어졌습니다. 초대코드를 공유하세요.');
+}
+
+async function joinSharedRound(){
+ if(!requireLogin())return;
+
+ const code=$('sharedInviteCode').value.trim();
+ if(!code)return alert('초대코드를 입력하세요.');
+
+ const {data,error}=await db.rpc('join_nsc_round',{p_code:code});
+
+ if(error)return alert('참여 실패: '+error.message);
+ if(!data||!data.length)return alert('공동 라운딩 정보를 찾을 수 없습니다.');
+
+ activeSharedRound=data[0];
+ isSharedViewer=true;
+
+ const g=activeSharedRound.score_data;
+ $('course').value=g.course||'';
+ $('date').value=g.date||'';
+ $('memo').value=g.memo||'';
+ par=Array.isArray(g.par)?[...g.par]:[...par];
+ ps=(g.players||[]).map(p=>({name:p.name,s:[...p.s]}));
+
+ drawPlayers();
+
+ $('sharedRoundInfo').style.display='block';
+ $('sharedRoundInfo').textContent='공동 라운딩 참여 중 · 점수 보기 전용';
+ subscribeSharedRound();
+
+ alert('공동 라운딩에 참여했습니다. 점수를 실시간으로 볼 수 있습니다.');
+}
+
+function subscribeSharedRound(){
+ if(sharedRoundChannel){
+  db.removeChannel(sharedRoundChannel);
+  sharedRoundChannel=null;
+ }
+ if(!activeSharedRound)return;
+
+ sharedRoundChannel=db.channel('shared-round-'+activeSharedRound.id)
+  .on('postgres_changes',{
+   event:'UPDATE',
+   schema:'public',
+   table:'nsc_shared_rounds',
+   filter:'id=eq.'+activeSharedRound.id
+  },payload=>{
+   activeSharedRound=payload.new;
+   const g=payload.new.score_data;
+   if(!g)return;
+
+   $('course').value=g.course||'';
+   $('date').value=g.date||'';
+   $('memo').value=g.memo||'';
+   par=Array.isArray(g.par)?[...g.par]:[...par];
+   ps=(g.players||[]).map(p=>({name:p.name,s:[...p.s]}));
+   drawPlayers();
+  })
+  .subscribe();
+}
+
+
+function drawPlayers(){
+ $('players').innerHTML=ps.map((p,i)=>`<div class="player"><div style="font-size:22px">👤</div><input aria-label="선수 이름" value="${esc(p.name)}" ${isSharedViewer?'readonly':''} onchange="ps[${i}].name=this.value;drawPlayers();syncSharedScore()" style="margin-top:7px;padding:8px;text-align:center;font-weight:800">${i?`<button class="ghost" ${isSharedViewer?'disabled':''} onclick="removePlayer(${i})">삭제</button>`:''}<small style="display:block;margin-top:5px">${sum(p.s)}타</small></div>`).join('');
+ renderLiveScore();
+}
+
+function removePlayer(i){
+ if(isSharedViewer)return alert('공동 라운딩 참여자는 선수를 삭제할 수 없습니다.');
+ if(ps.length===1)return alert('선수는 최소 1명 필요합니다.');
+ ps.splice(i,1);
+ drawPlayers();
+ syncSharedScore();
+}
+
+
+function renderLiveScore(){
+ const viewer=isSharedViewer;
+ const head='<tr><th>선수 / 홀</th>'+Array.from({length:9},(_,i)=>`<th>${i+1}홀</th>`).join('')+'<th>전반</th>'+Array.from({length:9},(_,i)=>`<th>${i+10}홀</th>`).join('')+'<th>후반</th><th>총합</th></tr>';
+
+ const parRow='<tr><td>PAR</td>'+par.slice(0,9).map((x,i)=>`<td>${viewer?x:`<input aria-label="${i+1}홀 기준타수" type="number" min="1" max="10" value="${x}" onchange="setPar(${i},this.value)">`}</td>`).join('')+`<td class="sum">${sum(par.slice(0,9))}</td>`+par.slice(9).map((x,i)=>`<td>${viewer?x:`<input aria-label="${i+10}홀 기준타수" type="number" min="1" max="10" value="${x}" onchange="setPar(${i+9},this.value)">`}</td>`).join('')+`<td class="sum">${sum(par.slice(9))}</td><td class="sum">${sum(par)}</td></tr>`;
+
+ const scoreRows=ps.map((p,i)=>`<tr><td>${esc(p.name||'선수 '+(i+1))}</td>${p.s.slice(0,9).map((x,h)=>`<td>${viewer?(x||'·'):`<input aria-label="${esc(p.name)} ${h+1}홀 타수" type="number" min="0" max="20" placeholder="-" value="${x||''}" onchange="setGridScore(${i},'s',${h},this.value)">`}</td>`).join('')}<td class="sum">${sum(p.s.slice(0,9))}타</td>${p.s.slice(9).map((x,k)=>`<td>${viewer?(x||'·'):`<input aria-label="${esc(p.name)} ${k+10}홀 타수" type="number" min="0" max="20" placeholder="-" value="${x||''}" onchange="setGridScore(${i},'s',${k+9},this.value)">`}</td>`).join('')}<td class="sum">${sum(p.s.slice(9))}타</td><td class="sum">${sum(p.s)}타</td></tr>`).join('');
+
+ $('liveScore').innerHTML=`<div class="muted" style="margin:8px 0">${viewer?'공동 라운딩 참여 중 · 점수 보기 전용':'각 홀에 타수만 입력하세요.'}</div><table>${head}${parRow}${scoreRows}</table>`;
+}
+
+async function syncSharedScore(){
+ if(!activeSharedRound||isSharedViewer)return;
+
+ const scoreData={
+  course:$('course').value,
+  date:$('date').value,
+  memo:$('memo').value,
+  par:[...par],
+  players:ps.map(p=>({name:p.name,s:[...p.s]}))
+ };
+
+ const {error}=await db.from('nsc_shared_rounds')
+  .update({score_data:scoreData})
+  .eq('id',activeSharedRound.id);
+
+ if(error)alert('공동 점수 전송 실패: '+error.message);
+}
+
+function setGridScore(i,type,hole,value){
+ if(isSharedViewer)return;
+ ps[i][type][hole]=Math.max(0,Number(value)||0);
+ renderLiveScore();
+ syncSharedScore();
+}
+
+function setPar(i,value){
+ if(isSharedViewer)return;
+ let n=Math.max(1,Math.min(10,Number(value)||1));
+ par[i]=n;
+ renderLiveScore();
+ syncSharedScore();
+}
+
 function getGames(){return currentUser?cloudGames:[]}
 async function saveGame(){if(!requireLogin())return;if(!$('course').value.trim())return alert('구장명을 입력하세요.');let g={course:$('course').value,date:$('date').value||new Date().toISOString().slice(0,10),memo:$('memo').value,par:[...par],players:ps.map(p=>({name:p.name,s:[...p.s]}))};const {data,error}=await db.from('nsc_games').insert({user_id:currentUser.id,course:g.course,played_on:g.date,memo:g.memo,score_data:g}).select().single();if(error)return alert('경기 저장 실패: '+error.message);cloudGames.unshift({...g,id:data.id});alert('내 경기 기록을 서버에 저장했습니다.');resetGame();refresh();page('history')}
 function resetGame(){ps=[mk('나')];sel=0;$('course').value='';$('memo').value='';drawPlayers()}
