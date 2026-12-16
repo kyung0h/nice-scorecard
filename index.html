@@ -82,7 +82,14 @@ nav button.active{
 <header><div class="brand"><span>N</span> 나이스 스코어카드</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="authStatus" class="badge">로그인 확인 중</span><button id="authButton" class="secondary" onclick="loginKakao()">카카오 로그인</button></div></header>
 <section id="home" class="page active"><div class="hero"><span class="badge">NICE PARK GOLF</span><h1>오늘의 라운딩,<br>기록으로 남기세요.</h1><p>동반자와 함께 점수를 입력하고 18홀 스코어카드를 저장하세요.</p><button class="primary" onclick="page('score')">＋ 스코어 작성</button></div><div class="grid"><button class="tile" onclick="page('score')"><span>🏌️</span>스코어 작성<small class="muted">최대 4명</small></button><button class="tile" onclick="page('courses')"><span>⛳</span>구장 찾기·등록</button><button class="tile" onclick="page('history')"><span>📋</span>내 경기 이력</button><button class="tile" onclick="page('community')"><span>💬</span>커뮤니티</button></div><h2>나의 라운딩 현황</h2><div class="stats"><div class="stat"><small>저장 경기</small><b id="gamesCount">0회</b></div><div class="stat"><small>최고 타수</small><b id="best">-</b></div><div class="stat"><small>최근 경기</small><b id="recent">-</b></div></div></section>
 
-<section id="score" class="page"><h1>스코어 작성</h1><div class="card"><div class="form"><div><label>구장명</label><input id="course" placeholder="구장명"></div><div><label>경기 날짜</label><input id="date" type="date"></div></div><label>메모</label><input id="memo" placeholder="라운딩 메모"></div>
+<section id="score" class="page"><h1>스코어 작성</h1><div class="card"><div class="form"><div>
+ <label>구장명 (등록된 구장 선택 또는 직접 입력)</label>
+ <input id="course" list="courseOptions"
+        placeholder="구장명을 입력하거나 선택"
+        onchange="loadCoursePar()">
+ <datalist id="courseOptions"></datalist>
+</div>
+  <div><label>경기 날짜</label><input id="date" type="date"></div></div><label>메모</label><input id="memo" placeholder="라운딩 메모"></div>
 <div class="card"><div class="row"><h2>① 선수 등록 및 선택</h2><button class="secondary" onclick="addPlayer()">＋ 선수 추가</button></div><div id="players" class="playergrid"></div><div class="notice">선수 이름 카드를 누르면 바로 해당 선수의 점수 입력으로 전환됩니다.</div></div>
 <div class="card"><div class="row"><h2>② 팀 전체 스코어 입력</h2><span class="badge">18홀 한 화면 입력</span></div><p class="muted">아래 스코어카드에서 선수별 홀 타수만 입력하세요. PAR(기준타수)도 수정할 수 있습니다.</p><div id="liveScore" class="score-summary"></div></div>
 <div class="actions"><button class="primary" onclick="saveGame()">경기 저장</button><button class="secondary" onclick="resetGame()">새 경기</button></div></section>
@@ -178,7 +185,17 @@ async function loadCloud(){
  ]);
  const err=[gr,cr,pr].find(x=>x.error); if(err){console.error(err.error);alert('서버 자료를 불러오지 못했습니다: '+err.error.message);return}
  cloudGames=(gr.data||[]).map(r=>({...r.score_data,id:r.id,course:r.course,date:r.played_on,memo:r.memo}));
- cloudCourses=(cr.data||[]).map(r=>({id:r.id,name:r.name,type:r.course_type,region:r.region,address:r.address,phone:r.phone,photo:null}));
+cloudCourses=(cr.data||[]).map(r=>({
+ id:r.id,
+ user_id:r.user_id,
+ name:r.name,
+ type:r.course_type,
+ region:r.region,
+ address:r.address,
+ phone:r.phone,
+ par:r.par,
+ photo:null
+}));
  cloudPosts=(pr.data||[]).map(r=>({id:r.id,user_id:r.user_id,author:r.author_name||'회원',board:r.board||'자유수다',body:r.body||'',photo:null,date:r.created_at?new Date(r.created_at).toLocaleString('ko-KR'):'',comments:[]}));
  refresh();history();renderCourses();renderPosts();
 }
@@ -273,8 +290,100 @@ async function delGame(id){if(!requireLogin())return;if(confirm('삭제할까요
 function refresh(){let a=getGames(),scores=a.flatMap(g=>g.players.map(p=>sum(p.s)).filter(x=>x));$('gamesCount').textContent=a.length+'회';$('best').textContent=scores.length?Math.min(...scores)+'타':'-';$('recent').textContent=a[0]?.date||'-'}
 function ranking(){let m={};getGames().forEach(g=>g.players.forEach(p=>{let n=sum(p.s);if(n&&(!m[p.name]||n<m[p.name]))m[p.name]=n}));$('rankList').innerHTML=Object.entries(m).sort((a,b)=>a[1]-b[1]).map((x,i)=>`<div class="card">${i+1}위　<b>${esc(x[0])}</b>　${x[1]}타</div>`).join('')||'<div class="card empty">기록이 없습니다.</div>'}
 function getCourses(){return currentUser?cloudCourses:[]}
-async function registerCourse(){if(!requireLogin())return;let n=$('cname').value.trim();if(!n)return alert('구장명을 입력하세요.');if($('cphoto').files.length)return alert('구장 사진 저장은 사진 저장소 설정 후 연결할 예정입니다. 우선 사진 없이 등록해주세요.');const row={user_id:currentUser.id,name:n,course_type:$('ctype').value,region:$('cregion').value,address:$('caddress').value,phone:$('cphone').value};const {data,error}=await db.from('nsc_courses').insert(row).select().single();if(error)return alert('구장 등록 실패: '+error.message);cloudCourses.unshift({id:data.id,name:n,type:row.course_type,region:row.region,address:row.address,phone:row.phone,photo:null});renderCourses();alert('구장을 회원들과 공유하도록 서버에 등록했습니다.');['cname','cregion','caddress','cphone','cphoto'].forEach(x=>$(x).value='')}
-function renderCourses(){let t=$('filterType').value,q=$('filterText').value.toLowerCase(),a=getCourses().filter(c=>(t==='전체'||c.type===t)&&(`${c.name}${c.region}${c.address}`).toLowerCase().includes(q));$('courseList').innerHTML=a.map(c=>`<div class="card"><div class="row"><b>${esc(c.name)}</b><span class="badge">${esc(c.type)}</span></div><p class="muted">${esc(c.region)} · ${esc(c.address)}<br>전화 ${esc(c.phone||'미입력')}</p></div>`).join('')||'<div class="card empty">등록된 구장이 없습니다. 로그인 후 구장을 등록해보세요.</div>'}
+
+async function registerCourse(){
+ if(!requireLogin())return;
+
+ let n=$('cname').value.trim();
+ if(!n)return alert('구장명을 입력하세요.');
+
+ if($('cphoto').files.length)
+  return alert('우선 사진 없이 등록해주세요.');
+
+ const coursePar=Array.from({length:18},(_,i)=>{
+  const value=Number($('coursePar'+(i+1)).value);
+  return Math.max(1,Math.min(10,value||3));
+ });
+
+ const row={
+  user_id:currentUser.id,
+  name:n,
+  course_type:$('ctype').value,
+  region:$('cregion').value,
+  address:$('caddress').value,
+  phone:$('cphone').value,
+  par:coursePar
+ };
+
+ const {data,error}=await db.from('nsc_courses')
+  .insert(row).select().single();
+
+ if(error)return alert('구장 등록 실패: '+error.message);
+
+ cloudCourses.unshift({
+  id:data.id,
+  user_id:currentUser.id,
+  name:n,
+  type:row.course_type,
+  region:row.region,
+  address:row.address,
+  phone:row.phone,
+  par:coursePar,
+  photo:null
+ });
+
+ renderCourses();
+ alert('구장과 18홀 PAR이 함께 등록되었습니다.');
+
+ ['cname','cregion','caddress','cphone','cphoto']
+  .forEach(x=>$(x).value='');
+}
+
+  function loadCoursePar(){
+ const name=$('course').value.trim();
+ const c=getCourses().find(x=>x.name===name);
+
+ if(!c||!Array.isArray(c.par)||c.par.length!==18){
+  alert('등록된 구장 PAR 정보가 없습니다. 기본 PAR을 사용합니다.');
+  return;
+ }
+
+ par=[...c.par];
+ renderLiveScore();
+ alert('구장 PAR이 스코어카드에 적용되었습니다.');
+}
+
+function fillCourseOptions(){
+ const options=getCourses()
+  .map(c=>`<option value="${esc(c.name)}">`)
+  .join('');
+
+ $('courseOptions').innerHTML=options;
+}
+function renderCourses(){
+ let t=$('filterType').value;
+ let q=$('filterText').value.toLowerCase();
+
+ let a=getCourses().filter(c=>
+  (t==='전체'||c.type===t)&&
+  (`${c.name}${c.region}${c.address}`).toLowerCase().includes(q)
+ );
+
+  fillCourseOptions();
+ $('courseList').innerHTML=a.map(c=>
+  `<div class="card">
+   <div class="row">
+    <b>${esc(c.name)}</b>
+    <span class="badge">${esc(c.type)}</span>
+   </div>
+   <p class="muted">
+    ${esc(c.region)} · ${esc(c.address)}
+    <br>전화 ${esc(c.phone||'미입력')}
+    <br>18홀 PAR 합계: ${Array.isArray(c.par)?c.par.reduce((a,b)=>a+Number(b),0):'미등록'}
+   </p>
+  </div>`
+ ).join('')||'<div class="card empty">등록된 구장이 없습니다. 로그인 후 구장을 등록해보세요.</div>';
+}
 
 function getUserNickname(){
  return currentUser?.user_metadata?.nickname
