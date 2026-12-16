@@ -366,14 +366,21 @@ function addPlayer(){
 }
 
 
+
 async function createSharedRound(){
  if(!requireLogin())return;
 
- if(!['2','4'].includes($('sharedMaxPlayers').value))
+ const maxPlayers=Number($('sharedMaxPlayers').value);
+
+ if(![2,4].includes(maxPlayers))
   return alert('참여 인원을 선택하세요.');
 
- if(ps.length!==Number($('sharedMaxPlayers').value))
-  return alert('참여 인원과 선수 등록 수를 맞춰주세요. 선수 추가 버튼으로 인원을 맞춰주세요.');
+ if(ps.length!==maxPlayers)
+  return alert('참여 인원과 선수 등록 수를 맞춰주세요.');
+
+ const nickname=getUserNickname();
+
+ ps[0].name=nickname;
 
  const code=String(Math.floor(100000+Math.random()*900000));
 
@@ -389,7 +396,7 @@ async function createSharedRound(){
   .insert({
    owner_id:currentUser.id,
    invite_code:code,
-   max_players:Number($('sharedMaxPlayers').value),
+   max_players:maxPlayers,
    participant_ids:[currentUser.id],
    score_data:scoreData
   })
@@ -400,11 +407,17 @@ async function createSharedRound(){
 
  activeSharedRound=data;
  isSharedViewer=false;
+
+ drawPlayers();
+
  $('sharedRoundInfo').style.display='block';
  $('sharedRoundInfo').textContent='초대코드: '+code+' · 다른 참가자에게 코드를 알려주세요.';
+
  subscribeSharedRound();
+
  alert('공동 라운딩이 만들어졌습니다. 초대코드를 공유하세요.');
 }
+
 
 async function joinSharedRound(){
  if(!requireLogin())return;
